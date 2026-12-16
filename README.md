@@ -1,5 +1,47 @@
 Unity Util Packages Made By Minsang Kim
 
+# 설치
+
+> Unity 6000.3 이상. Package Manager의 Git URL로 설치하며, 의존 패키지(`com.unity.ugui`, `com.unity.2d.sprite`, `com.unity.collections`)는 함께 설치된다
+
+## 설치 방법
+
+1. `Packages/manifest.json`의 `dependencies`에 추가
+   ```json
+   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.0.0"
+   ```
+   Package Manager의 `+` > `Install package from git URL`에 같은 주소를 넣어도 된다
+2. Package Manager에서 `Ms Util Packages` > `Samples` > `Required Enums` > `Import`
+3. 가져온 `Required Enums` 폴더를 `MsPackages.Config.asmdef`까지 통째로 프로젝트 폴더로 옮기고 enum 값을 채운다. asmdef 없이 enum만 옮기면 컴파일 오류가 난다
+
+## Required Enums
+
+| enum | 유지해야 하는 값 | 용도 |
+| --- | --- | --- |
+| `EAnimationStateKey` | `None`, `MaxCount` | Animator State Key |
+| `EScene` | `None = -1` | Build Settings Scene Index |
+| `EPoolableType` | `None` | 풀링 대상 종류 |
+| `EUIType` | `MaxCount` | UI 패널 종류 (프리팹 이름과 동일) |
+
+## 기존 프로젝트 전환 (`Assets/MsPackages`를 복사해 쓰던 경우)
+
+1. 프로젝트의 enum 4개를 `MsPackages.Config.asmdef`가 있는 폴더로 옮긴다 (샘플의 asmdef를 복사해도 된다)
+2. 기존 `Assets/MsPackages` 폴더를 삭제한다. 패키지와 같은 스크립트가 중복되기 때문이다
+3. `manifest.json`에 패키지를 추가한다
+## 주의사항
+
+- Required Enums를 가져오기 전에는 패키지 코드가 컴파일되지 않는다
+- 패키지는 `MsPackages.Runtime`과 Editor용 asmdef 5개로 컴파일되고, 샘플의 enum은 `MsPackages.Config`로 컴파일된다. 패키지는 `Assembly-CSharp`의 enum을 볼 수 없으므로 enum은 반드시 `MsPackages.Config` 안에 둔다
+- 프로젝트에 asmdef가 있으면 그 asmdef가 `MsPackages.Runtime`과 `MsPackages.Config`를 참조해야 한다. asmdef가 없는 `Assembly-CSharp` 코드는 자동으로 참조한다
+- `com.unity.collections`는 `EnumArrayMap`이 쓰는 `Unsafe` 때문에 필요하다
+- 샘플은 한 번만 가져온다. 업그레이드 후 다시 가져오면 enum이 중복 정의되어 컴파일 오류가 난다
+- 업데이트는 URL의 `#v1.0.0`을 새 태그로 바꾼다. 브랜치나 태그를 쓰면 `packages-lock.json`의 커밋 해시가 고정되어 자동으로 갱신되지 않는다
+- 비공개 저장소는 Git credential helper나 SSH 키가 필요하다
+
+## 배포 (작성자용)
+
+1. `Assets/MsPackages/package.json`의 `version`을 올린다
+2. 커밋·푸시 후 `v<version>` 태그를 만들어 푸시한다
 # Animation State Event Dispatcher
 
 > Animator State의 진입·종료 시점을 enum Key 기반의 `Action` 콜백으로 전달
@@ -190,6 +232,17 @@ using (new EditorGUI.DisabledScope(true))
 
 # Localization
 
+> CSV(`Resources/Localization`)로 다국어 텍스트를 관리하고, Google Sheets에서 CSV를 내려받는 에디터 도구를 제공
+
+## Google Sheets → CSV 도구
+
+`Tools > Localization Google Sheets to CSV`에서 시트를 CSV로 내려받는다.
+
+- 시트 헤더는 `KEY` 다음 열부터 `ELanguage` 이름(`KOR`, `ENG`)으로 구성한다. 언어 이름이 아닌 열(메모 등)은 무시하며 번역은 밀리지 않는다
+- 설정(시트 ID, GID, 출력 폴더)은 `ProjectSettings/LocalizationSheetSettings.json`에 프로젝트별로 저장되며 git으로 공유된다
+- 시트 ID 기본값은 비어 있다. 한 번 입력해야 미리보기와 다운로드가 활성화된다
+- 이전 버전은 PC 전체가 공유하는 `EditorPrefs`에 저장해 프로젝트끼리 설정이 섞였다. 이전 값은 다른 프로젝트의 것일 수 있어 가져오지 않으므로 프로젝트마다 한 번 다시 입력한다
+
 # Multi Scene
 
 # Object Pool
@@ -197,6 +250,32 @@ using (new EditorGUI.DisabledScope(true))
 # Pixel Sprite Setting Tool
 
 # Saver Manager
+
+> `Saver`를 상속한 데이터 클래스를 JSON으로 직렬화해 암호화하여 저장·로드
+
+## 저장 방식
+
+| 항목 | 내용 |
+| --- | --- |
+| 위치 | `Application.persistentDataPath/SaveData/{FileName}.txt` |
+| 형식 | `MS2:` + Base64(무작위 IV + AES-CBC). 키는 기기와 무관한 고정 시드로 만든다 |
+| 저장 | `.tmp`에 쓴 뒤 교체한다. 교체 직전 파일은 `.bak`으로 남고, 본 파일을 읽지 못하면 `.bak`에서 복구한다 |
+| 삭제 | `DeleteFile`은 본 파일과 `.bak`, `.tmp`를 모두 지운다 |
+| 로그 | 세이브 내용 로그는 에디터와 개발 빌드에서만 남는다 |
+
+## 이전 형식 세이브
+
+- 이전 버전은 기기 ID로 키를 만들어, 기기가 바뀌거나 Android 서명 키가 달라지면 읽을 수 없었다
+- 이전 형식 파일은 로드할 때 새 형식으로 자동 변환하며, 원본은 `.bak`에 남는다
+- 이미 읽을 수 없게 된 세이브는 복구할 수 없다
+
+## 주의사항
+
+- 키가 클라이언트에 포함되므로 변조 방지가 아니라 난독화 수준이다. 세이브 파일을 다른 기기로 복사해도 읽힌다
+- 새 형식 세이브는 이전 버전의 게임에서 읽을 수 없다. 롤백이 필요하면 `.bak`(이전 형식)을 복원한다
+- 시드 상수(`SEED_V2`)를 바꾸면 이미 저장된 새 형식 세이브를 읽을 수 없다
+- 종료 직전처럼 저장 완료를 기다려야 하면 `SaveAll()` 대신 `await SaveAllAsync()`를 사용한다
+- `File.Replace`로 교체하며 실패하면 덮어쓰기로 대체한다. Android·iOS 실기기에서는 확인하지 않았다
 
 # Singleton
 
