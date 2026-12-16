@@ -101,12 +101,14 @@ public static class UIManager
 
     /// <summary>
     /// 활성화된 모든 UI 패널 비활성화
+    /// 씬 이동 등으로 파괴된 패널은 Close 내부의 TryGet이 딕셔너리에서 제거하므로,
+    /// 딕셔너리 열거 중 수정으로 예외가 나지 않도록 EUIType 값을 순회한다
     /// </summary>
     public static void CloseAll()
     {
-        foreach (EUIType uiType in _activeUIs.Keys)
+        for (int i = 0; i < (int)EUIType.MaxCount; i++)
         {
-            Close(uiType);
+            Close((EUIType)i);
         }
     }
 

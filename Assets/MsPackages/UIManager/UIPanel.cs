@@ -30,6 +30,12 @@ public abstract class UIPanel : MonoBehaviour, IUICommand
     /// </summary>
     public bool IsActivated { get; private set; }
 
+    /// <summary>
+    /// 열기·닫기 요청마다 증가하는 번호.
+    /// 닫기 완료 콜백이 자신이 요청된 이후 다시 열렸거나 다시 닫혔는지 구분해, 오래된 콜백이 패널을 끄지 않게 한다
+    /// </summary>
+    private int _sequenceVersion;
+
     private RectTransform _rectTransform;
     protected RectTransform RectTransform
     {
@@ -62,7 +68,7 @@ public abstract class UIPanel : MonoBehaviour, IUICommand
     #region IUICommand
 
     /// <summary>
-    /// 활성화 시퀀스
+    /// 활성화 시퀀스. 닫기 연출 도중에 다시 열면 진행 중이던 닫기 연출을 취소하고 대기 중인 닫기 완료 콜백을 무효화한다
     /// </summary>
     void IUICommand.OnOpen()
     {
@@ -70,6 +76,11 @@ public abstract class UIPanel : MonoBehaviour, IUICommand
             return;
 
         IsActivated = true;
+
+        // 이미 요청된 닫기 완료 콜백이 나중에 호출되어도 패널을 끄지 못하도록 무효화
+        _sequenceVersion += 1;
+        CancelCloseSequence();
+
         this.gameObject.SetActive(true);
 
         InitializeRectTransform();
@@ -88,8 +99,15 @@ public abstract class UIPanel : MonoBehaviour, IUICommand
         // 닫기 시퀀스의 트윈으로 인해 콜백이 작동 안할 수도 있기 때문에, 여기서 비활성화
         IsActivated = false;
 
+        // 이 닫기 요청의 번호. 연출 중 다시 열리거나 다시 닫히면 번호가 달라져 이 콜백은 무시된다
+        _sequenceVersion += 1;
+        int closeVersion = _sequenceVersion;
+
         PlayCloseSequence(() =>
         {
+            if (closeVersion != _sequenceVersion)
+                return;
+
             this.gameObject.SetActive(false);
         });
     }
@@ -108,6 +126,16 @@ public abstract class UIPanel : MonoBehaviour, IUICommand
     protected virtual void PlayCloseSequence(Action onFinished)
     {
         onFinished?.Invoke();
+    }
+
+    /// <summary>
+    /// 닫기 연출이 진행 중일 때 다시 열리면 호출되어, 진행 중인 닫기 연출(코루틴·트윈)을 중단한다.
+    /// 닫기 연출이 시간이 걸리는 패널은 PlayCloseSequence에서 시작한 연출을 여기서 중단해야 한다.
+    /// 기본 구현은 아무 것도 하지 않는다
+    /// </summary>
+    protected virtual void CancelCloseSequence()
+    {
+
     }
     #endregion
 

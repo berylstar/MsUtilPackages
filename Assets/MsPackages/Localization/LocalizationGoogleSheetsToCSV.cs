@@ -19,9 +19,9 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
         public string sheetName = "Localization";
 
         /// <summary>
-        /// 구글 시트 ID
+        /// 구글 시트 ID. 게임마다 시트가 다르므로 기본값은 비워 두고, 비어 있으면 다운로드·미리보기를 막는다
         /// </summary>
-        public string sheetId = "1iHGPbTcZTESDm-mOzjssfaKWTPRRaq4eBJdjvou8QAE";
+        public string sheetId = string.Empty;
 
         /// <summary>
         /// GID
@@ -39,12 +39,25 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
         public bool isEnabled = true;
     }
 
-    private LocalizationSheet currentSheet;
+    /// <summary>
+    /// 기본 출력 폴더. 런타임의 LocalizationManager가 Resources/Localization에서 CSV를 읽는다
+    /// </summary>
+    private const string DEFAULT_OUTPUT_FOLDER = "Assets/Resources/Localization";
+
+    /// <summary>
+    /// 프로젝트별 설정 파일 경로. ProjectSettings 안에 있어 프로젝트마다 따로 저장되고 git으로 공유된다
+    /// </summary>
+    private static string SettingsFilePath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "ProjectSettings", "LocalizationSheetSettings.json"));
+
+    /// <summary>
+    /// 현재 편집 중인 시트 설정. 설정 파일이 없는 새 프로젝트에서도 null이 되지 않도록 항상 초기화해 둔다
+    /// </summary>
+    private LocalizationSheet currentSheet = new LocalizationSheet();
 
     /// <summary>
     /// 출력 폴더
     /// </summary>
-    private string outputFolder = "Assets/Resources/Localization";
+    private string outputFolder = DEFAULT_OUTPUT_FOLDER;
 
     private Vector2 scrollPosition;
 
@@ -164,7 +177,7 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
             (
                 "🔗 Google Sheets 설정:\n" +
                 "1. Google Sheets를 '링크가 있는 모든 사용자' 보기 권한으로 공유\n" +
-                "2. 시트 URL에서 Sheet ID 복사 (예: 1iHGPbTcZTESDm-mOzjssfaKWTPRRaq4eBJdjvou8QAE)\n" +
+                "2. 시트 URL에서 /d/ 와 /edit 사이의 값을 Sheet ID로 복사\n" +
                 "3. 필요시 특정 탭의 GID 확인 (URL 끝부분의 gid=숫자)\n\n" +
 
                 "📋 로컬라이제이션 형식:\n" +
@@ -174,7 +187,8 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
                 "⚡ 팁:\n" +
                 "• 자동 새로고침을 사용하여 주기적으로 업데이트 가능 (최소 30초 간격)\n" +
                 "• 미리보기 기능으로 다운로드 전 내용 확인 가능\n" +
-                "• 다운로드 중에는 UI가 일시적으로 비활성화됩니다",
+                "• 다운로드 중에는 UI가 일시적으로 비활성화됩니다\n" +
+                "• 설정은 ProjectSettings/LocalizationSheetSettings.json에 프로젝트별로 저장됩니다",
                 MessageType.Info
             );
         }
@@ -262,19 +276,31 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
             EditorGUILayout.EndVertical();
 
             GUILayout.Space(10);
-            GUILayout.BeginHorizontal();
-            {
-                if (GUILayout.Button("👁️ 미리보기", buttonStyle))
-                {
-                    _ = PreviewSheetAsync(currentSheet);
-                }
 
-                if (GUILayout.Button("⬇️ 다운로드", buttonStyle))
-                {
-                    _ = DownloadSheetAsync(currentSheet);
-                }
+            // Sheet ID가 없으면 다운로드 URL을 만들 수 없으므로 안내하고 버튼을 막는다
+            bool hasSheetId = string.IsNullOrWhiteSpace(currentSheet.sheetId) == false;
+
+            if (hasSheetId == false)
+            {
+                EditorGUILayout.HelpBox("Google Sheets ID를 입력해야 미리보기와 다운로드를 사용할 수 있습니다. (시트 토글이 꺼져 있으면 켜세요)", MessageType.Warning);
             }
-            GUILayout.EndHorizontal();
+
+            using (new EditorGUI.DisabledScope(hasSheetId == false))
+            {
+                GUILayout.BeginHorizontal();
+                {
+                    if (GUILayout.Button("👁️ 미리보기", buttonStyle))
+                    {
+                        _ = PreviewSheetAsync(currentSheet);
+                    }
+
+                    if (GUILayout.Button("⬇️ 다운로드", buttonStyle))
+                    {
+                        _ = DownloadSheetAsync(currentSheet);
+                    }
+                }
+                GUILayout.EndHorizontal();
+            }
         }
         EditorGUILayout.EndVertical();
     }
@@ -554,34 +580,83 @@ public class LocalizationGoogleSheetsToCSV : EditorWindow
         }
     }
 
+    /// <summary>
+    /// 현재 설정을 ProjectSettings의 JSON 파일로 저장한다.
+    /// 이전에는 PC 전체가 공유하는 EditorPrefs 키 하나에 저장해 프로젝트(게임)끼리 시트 설정이 섞였다.
+    /// 내용이 이미 저장된 것과 같거나, 파일이 없는데 기본값 그대로라면 파일을 만들거나 쓰지 않는다
+    /// </summary>
     private void SaveSettings()
     {
-        string savePrefs = JsonUtility.ToJson(new SettingWrapper
+        string json = JsonUtility.ToJson(new SettingWrapper
         {
             sheet = currentSheet,
             outputFolder = outputFolder,
         }, true);
 
-        EditorPrefs.SetString("LocalizationGoogleSheetsToCSV", savePrefs);
+        try
+        {
+            string path = SettingsFilePath;
+
+            if (File.Exists(path))
+            {
+                // 줄바꿈이 git 설정으로 바뀌어도 같은 내용으로 취급
+                if (File.ReadAllText(path).Replace("\r\n", "\n") == json)
+                    return;
+            }
+            else
+            {
+                // 설정 파일이 없고 기본값 그대로라면 이 도구를 쓰지 않는 프로젝트에 파일을 만들지 않는다
+                string defaultJson = JsonUtility.ToJson(new SettingWrapper
+                {
+                    sheet = new LocalizationSheet(),
+                    outputFolder = DEFAULT_OUTPUT_FOLDER,
+                }, true);
+
+                if (json == defaultJson)
+                    return;
+            }
+
+            File.WriteAllText(path, json);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"설정 저장 중 오류: {e.Message}");
+        }
     }
 
+    /// <summary>
+    /// ProjectSettings의 설정 파일을 읽는다. 파일이 없거나 읽지 못하면 기본값을 사용하며,
+    /// 어떤 경우에도 currentSheet가 null이 되지 않는다. 이전 전역 EditorPrefs 값은 다른 프로젝트의 것일 수 있어 가져오지 않는다
+    /// </summary>
     private void LoadSettings()
     {
-        string savedPrefs = EditorPrefs.GetString("LocalizationGoogleSheetsToCSV", string.Empty);
+        // 기본값. 설정 파일이 없거나 읽지 못하면 이 값을 쓴다
+        currentSheet = new LocalizationSheet();
+        outputFolder = DEFAULT_OUTPUT_FOLDER;
 
-        if (string.IsNullOrEmpty(savedPrefs) == false)
+        string path = SettingsFilePath;
+
+        if (File.Exists(path) == false)
+            return;
+
+        try
         {
-            try
+            SettingWrapper wrapper = JsonUtility.FromJson<SettingWrapper>(File.ReadAllText(path));
+
+            if (wrapper == null)
+                return;
+
+            currentSheet = wrapper.sheet ?? new LocalizationSheet();
+
+            if (string.IsNullOrEmpty(wrapper.outputFolder) == false)
             {
-                SettingWrapper wrapper = JsonUtility.FromJson<SettingWrapper>(savedPrefs);
-                currentSheet = wrapper.sheet ?? new();
-                outputFolder = wrapper.outputFolder ?? "Assets/StreamingAssets/Localization";
+                outputFolder = wrapper.outputFolder;
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"설정 로드 중 오류: {e.Message}");
-                currentSheet = new();
-            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"설정 로드 중 오류: {e.Message}");
+            currentSheet = new LocalizationSheet();
         }
     }
 

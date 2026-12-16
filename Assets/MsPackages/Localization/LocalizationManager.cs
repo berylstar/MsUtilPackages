@@ -143,6 +143,10 @@ public static class LocalizationManager
         return "Not Found";
     }
 
+    /// <summary>
+    /// Resources의 CSV를 읽어 언어별 테이블 구성.
+    /// 헤더에서 인식된 언어의 실제 열 번호로 값을 읽어, 메모 열 등이 끼어 있어도 번역이 밀리지 않는다
+    /// </summary>
     private static void LoadCsv()
     {
         _tables.Clear();
@@ -173,7 +177,10 @@ public static class LocalizationManager
         if (header0.Equals("KEY", StringComparison.OrdinalIgnoreCase) == false)
             throw new Exception("CSV WRONG COLUMN");
 
+        // 헤더에서 인식된 언어와, 그 언어가 위치한 실제 CSV 열 번호 (같은 인덱스끼리 짝)
+        // 메모 열이나 빈 헤더 열이 끼어 있어도 번역이 밀리지 않도록 열 번호를 따로 저장한다
         List<ELanguage> langs = new List<ELanguage>();
+        List<int> langColumns = new List<int>();
         for (int c = 1; c < header.Length; c++)
         {
             string token = (header[c] ?? "").Trim();
@@ -182,6 +189,7 @@ public static class LocalizationManager
             if (Enum.TryParse<ELanguage>(token, true, out var langEnum))
             {
                 langs.Add(langEnum);
+                langColumns.Add(c);
                 if (_tables.ContainsKey(langEnum) == false)
                 {
                     _tables[langEnum] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -203,7 +211,7 @@ public static class LocalizationManager
 
             for (int i = 0; i < langs.Count; i++)
             {
-                int col = i + 1; // KEY 다음
+                int col = langColumns[i]; // 헤더에서 해당 언어가 위치한 열
                 ELanguage lang = langs[i];
                 string val = (col < row.Length ? row[col] : null)?.Trim() ?? "";
 
