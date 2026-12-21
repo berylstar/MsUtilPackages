@@ -8,7 +8,7 @@ Unity Util Packages Made By Minsang Kim
 
 1. `Packages/manifest.json`의 `dependencies`에 추가
    ```json
-   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.0.0"
+   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.1.0"
    ```
    Package Manager의 `+` > `Install package from git URL`에 같은 주소를 넣어도 된다
 2. Package Manager에서 `Ms Util Packages` > `Samples` > `Required Enums` > `Import`
@@ -18,16 +18,31 @@ Unity Util Packages Made By Minsang Kim
 
 | enum | 유지해야 하는 값 | 용도 |
 | --- | --- | --- |
-| `EAnimationStateKey` | `None`, `MaxCount` | Animator State Key |
+| `EAnimationStateKey` | `None`(0 또는 -1), `MaxCount` | Animator State Key |
 | `EScene` | `None = -1` | Build Settings Scene Index |
 | `EPoolableType` | `None` | 풀링 대상 종류 |
 | `EUIType` | `MaxCount` | UI 패널 종류 (프리팹 이름과 동일) |
 
 ## 기존 프로젝트 전환 (`Assets/MsPackages`를 복사해 쓰던 경우)
 
-1. 프로젝트의 enum 4개를 `MsPackages.Config.asmdef`가 있는 폴더로 옮긴다 (샘플의 asmdef를 복사해도 된다)
-2. 기존 `Assets/MsPackages` 폴더를 삭제한다. 패키지와 같은 스크립트가 중복되기 때문이다
-3. `manifest.json`에 패키지를 추가한다
+1. `Application.persistentDataPath/SaveData` 폴더를 다른 위치에 백업한다. 세이브 형식이 바뀌고, 변환된 파일은 이전 게임 빌드에서 읽을 수 없다. `.bak`은 마지막 저장 직전 상태라 다음 저장 때 새 형식 사본으로 덮이므로 원본 보존 수단이 아니다
+2. 프로젝트의 enum 4개를 `MsPackages.Config.asmdef`가 있는 폴더로 옮긴다 (샘플의 asmdef를 복사해도 된다). 이전 `EAnimationStateEventKey`는 `EAnimationStateKey`로 이름을 바꾸고 값은 그대로 둔다. `None = -1`로 두면 Animator 에셋에 저장된 키 값(0부터)을 고치지 않아도 된다
+3. `Assets/MsPackages` 안에 있던 프로젝트 전용 스크립트(예: `UIItem_PickerButton`)는 `.meta`와 함께 다른 폴더로 옮긴다. `.meta`를 함께 옮겨야 프리팹 참조가 유지된다
+4. 기존 `Assets/MsPackages` 폴더를 삭제한다. 패키지와 같은 스크립트가 중복되기 때문이다. 이 저장소의 `.meta` GUID를 그대로 복사해 쓰던 스크립트는 패키지에서도 GUID가 같아 씬·프리팹 참조가 유지된다
+5. `manifest.json`에 패키지를 추가한다
+6. 컴파일 오류가 나는 이름을 아래 표대로 고친다
+7. 입력 해제·클릭음처럼 `UIPanel`에 직접 넣어 쓰던 게임 정책이 있으면 `IUIPanelHooks`로 옮긴다 ([UI Manager](#ui-manager) 참고)
+
+| 이전 복사본 | 현재 |
+| --- | --- |
+| `EAnimationStateEventKey` / `AnimationStateEventHandler` / `RegisterEnterCallback` | `EAnimationStateKey` / `AnimationStateEventDispatcher` / `RegisterOnStateEnter` |
+| `PoolableBehaviour.UseVersion` / `IsUsing` | `SpawnVersion` / `IsSpawned` |
+| `RegisterOnComplete` (Multi Scene 전환) | `RegisterOnCompleted` |
+| `RegisterListenerWithoutInvoke(listener)` | `RegisterListener(listener, isInvoke: false)` |
+| `PoolableResource.poolable` / `PoolableResourcesData.equipmentDataList` | `poolableObject` / `poolableResourceList` (이전 이름으로 저장된 에셋은 그대로 읽힌다) |
+
+`Google Sheets → CSV` 도구의 시트 ID와 GID를 코드 기본값으로 쓰던 프로젝트는 `ProjectSettings/LocalizationSheetSettings.json`으로 옮긴다 ([Localization](#localization) 참고).
+
 ## 주의사항
 
 - Required Enums를 가져오기 전에는 패키지 코드가 컴파일되지 않는다
@@ -35,7 +50,7 @@ Unity Util Packages Made By Minsang Kim
 - 프로젝트에 asmdef가 있으면 그 asmdef가 `MsPackages.Runtime`과 `MsPackages.Config`를 참조해야 한다. asmdef가 없는 `Assembly-CSharp` 코드는 자동으로 참조한다
 - `com.unity.collections`는 `EnumArrayMap`이 쓰는 `Unsafe` 때문에 필요하다
 - 샘플은 한 번만 가져온다. 업그레이드 후 다시 가져오면 enum이 중복 정의되어 컴파일 오류가 난다
-- 업데이트는 URL의 `#v1.0.0`을 새 태그로 바꾼다. 브랜치나 태그를 쓰면 `packages-lock.json`의 커밋 해시가 고정되어 자동으로 갱신되지 않는다
+- 업데이트는 URL의 `#v1.1.0`을 새 태그로 바꾼다. 브랜치나 태그를 쓰면 `packages-lock.json`의 커밋 해시가 고정되어 자동으로 갱신되지 않는다
 - 비공개 저장소는 Git credential helper나 SSH 키가 필요하다
 
 ## 배포 (작성자용)
@@ -245,7 +260,16 @@ using (new EditorGUI.DisabledScope(true))
 
 # Multi Scene
 
+- `MultiSceneManager`는 `MonoSingleton`이라 씬에 배치하지 않아도 처음 `Instance`를 읽을 때 만들어진다
+- `GetActiveScene()`은 `isActiveScene: true`로 로드한 슬롯의 씬을 돌려주고, 없으면 `EScene.None`이다
+- 전환 빌더의 `UnloadActiveScene()`은 슬롯 이름을 몰라도 현재 활성 슬롯의 씬을 내린다
+- `RegisterOnCompleted` 콜백은 전환이 끝나 `StartTransition`이 다시 가능한 상태에서 실행되므로, 콜백 안에서 새 전환을 시작할 수 있다
+
 # Object Pool
+
+- `ObjectPoolManager.GetFromPool(type, position)`은 꺼낸 `PoolableBehaviour`를 돌려주고, `ReturnAll()`은 꺼낸 객체를 모두 반환한다
+- `PoolableBehaviour.SpawnVersion`은 꺼낼 때마다 1 늘어난다. 지연 반환처럼 "같은 꺼냄인지"를 확인할 때 `IsSpawned`와 함께 쓴다
+- 1.1.0에서 `ObjectPool/Editor`의 자동 할당 도구(`ResourceDataAutoAssigner`)를 뺐다. 프리팹 경로가 고정되어 있어 프로젝트별 도구와 충돌했다. 필요하면 프로젝트에서 직접 만든다
 
 # Pixel Sprite Setting Tool
 
@@ -261,18 +285,19 @@ using (new EditorGUI.DisabledScope(true))
 | 형식 | `MS2:` + Base64(무작위 IV + AES-CBC). 키는 기기와 무관한 고정 시드로 만든다 |
 | 저장 | `.tmp`에 쓴 뒤 교체한다. 교체 직전 파일은 `.bak`으로 남고, 본 파일을 읽지 못하면 `.bak`에서 복구한다 |
 | 삭제 | `DeleteFile`은 본 파일과 `.bak`, `.tmp`를 모두 지운다 |
+| 쓰기 순서 | `SaveAsync`는 파일별로 쓰기를 순서대로 이어 붙인다. 같은 파일의 `HasSaved`·`TryLoad`·`DeleteFile`은 진행 중인 쓰기가 끝난 뒤 실행되어, 저장 직후 조회해도 방금 저장한 내용이 보인다 (WebGL은 동기 쓰기) |
 | 로그 | 세이브 내용 로그는 에디터와 개발 빌드에서만 남는다 |
 
 ## 이전 형식 세이브
 
 - 이전 버전은 기기 ID로 키를 만들어, 기기가 바뀌거나 Android 서명 키가 달라지면 읽을 수 없었다
-- 이전 형식 파일은 로드할 때 새 형식으로 자동 변환하며, 원본은 `.bak`에 남는다
+- 이전 형식 파일은 로드할 때 새 형식으로 자동 변환하며, 원본은 `.bak`에 남는다. 다만 `.bak`은 마지막 저장 직전 상태라서 변환 뒤 다음 저장 때 새 형식 사본으로 덮인다. 원본이 필요하면 업그레이드 전에 SaveData 폴더를 따로 백업한다
 - 이미 읽을 수 없게 된 세이브는 복구할 수 없다
 
 ## 주의사항
 
 - 키가 클라이언트에 포함되므로 변조 방지가 아니라 난독화 수준이다. 세이브 파일을 다른 기기로 복사해도 읽힌다
-- 새 형식 세이브는 이전 버전의 게임에서 읽을 수 없다. 롤백이 필요하면 `.bak`(이전 형식)을 복원한다
+- 새 형식 세이브는 이전 버전의 게임에서 읽을 수 없다. 롤백이 필요하면 업그레이드 전에 백업한 파일을 복원한다. `.bak`은 변환 직후 한 번만 이전 형식이다
 - 시드 상수(`SEED_V2`)를 바꾸면 이미 저장된 새 형식 세이브를 읽을 수 없다
 - 종료 직전처럼 저장 완료를 기다려야 하면 `SaveAll()` 대신 `await SaveAllAsync()`를 사용한다
 - `File.Replace`로 교체하며 실패하면 덮어쓰기로 대체한다. Android·iOS 실기기에서는 확인하지 않았다
@@ -282,6 +307,35 @@ using (new EditorGUI.DisabledScope(true))
 # Stat
 
 # UI Manager
+
+## 캔버스 (`UIRoot`)
+
+- `UIManager.Open<T>()`는 처음 만드는 패널을 `UIRoot` 태그를 가진 캔버스 아래에 만든다. `UIManager.UIRoot`는 처음 읽을 때(또는 캐시한 캔버스가 파괴된 뒤 읽을 때) 그 태그 오브젝트를 찾으므로 `Initialize()`를 먼저 부르지 않아도 된다
+- `Initialize()`는 `ScaleFactor`를 읽어야 할 때만 부른다
+- 태그 오브젝트가 없으면 `Open`이 예외를 던진다. 패널이 캔버스 밖(씬 루트)에 만들어져 보이지 않는 채로 넘어가지 않게 하기 위해서다
+
+## 게임 정책 훅
+
+`UIPanel`은 입력 우선권 해제나 공통 클릭음처럼 게임에 속한 처리를 알지 못한다. 게임이 `IUIPanelHooks`를 구현해 `UIPanel.Hooks`에 한 번 등록한다. 값을 대입만 하므로 같은 구현을 다시 등록해도 중복 실행되지 않고, 등록하지 않으면 훅은 호출되지 않는다.
+
+| 훅 | 호출 시점 |
+| --- | --- |
+| `OnPanelDeactivated(panel)` | 닫기 요청 직후, 그리고 열린 패널이 파괴될 때(닫기 연출보다 먼저) |
+| `OnButtonClicked(panel)` | `BindOnClickButton`으로 연결한 버튼이 눌린 뒤(패널의 클릭 동작 다음) |
+
+```csharp
+public sealed class GameUIPanelHooks : IUIPanelHooks
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Install() { UIPanel.Hooks = new GameUIPanelHooks(); }
+
+    public void OnPanelDeactivated(UIPanel panel) { /* 입력 우선권 해제 */ }
+    public void OnButtonClicked(UIPanel panel) { /* 공통 클릭음 */ }
+}
+```
+
+- 닫기 연출 도중 다시 열거나 다시 닫으면 이전 닫기 요청의 완료 콜백은 무시된다. 연출 중 패널이 파괴되어도 `gameObject`에 접근하지 않는다
+- 파괴되는 패널의 `PlayCloseSequence`는 `onFinished`가 `null`로 호출된다. 재정의하는 쪽은 이때 새 트윈을 만들지 않아야 한다
 
 # Extensions.cs
 

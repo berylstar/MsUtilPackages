@@ -18,9 +18,32 @@ public static class UIManager
     private static readonly Dictionary<Type, EUIType> _typeCache = new Dictionary<Type, EUIType>();
 
     /// <summary>
-    /// 씬에 배치되는 캔버스
+    /// 찾아 둔 캔버스. 파괴되면(Unity null) <see cref="UIRoot"/>가 다음 접근 때 다시 찾는다
     /// </summary>
-    public static Transform UIRoot { get; private set; }
+    private static Transform _uiRoot;
+
+    /// <summary>
+    /// 씬에 배치되는 캔버스. 처음 접근할 때와 캐시한 캔버스가 파괴된 뒤 접근할 때 <c>UIRoot</c> 태그 오브젝트를 찾는다.
+    /// <see cref="Initialize"/>를 호출하지 않아도 <see cref="Open{T}"/>가 패널을 캔버스 아래에 만들도록, 값을 읽는 시점에 찾는다.
+    /// 태그 오브젝트가 씬에 없으면 null이다
+    /// </summary>
+    public static Transform UIRoot
+    {
+        get
+        {
+            if (_uiRoot == null)
+            {
+                GameObject rootObject = GameObject.FindWithTag(TAG_UIROOT);
+
+                if (rootObject != null)
+                {
+                    _uiRoot = rootObject.transform;
+                }
+            }
+
+            return _uiRoot;
+        }
+    }
 
     /// <summary>
     /// 캔버스의 ScaleFactor
@@ -28,20 +51,17 @@ public static class UIManager
     public static float ScaleFactor { get; private set; }
 
     /// <summary>
-    /// 초기화
+    /// 초기화. 캔버스를 찾아 ScaleFactor를 읽는다. 캔버스는 <see cref="UIRoot"/>가 필요할 때 스스로 찾으므로 패널을 여는 데는 꼭 필요하지 않고,
+    /// ScaleFactor가 필요할 때 호출한다. <c>UIRoot</c> 태그 오브젝트가 없으면 예외가 난다
     /// </summary>
     public static void Initialize()
     {
-        if (UIRoot == null)
-        {
-            UIRoot = GameObject.FindWithTag(TAG_UIROOT).transform;
-        }
-
         ScaleFactor = UIRoot.GetComponent<Canvas>().scaleFactor;
     }
 
     /// <summary>
-    /// UI 패널 활성화. 이미 생성되어 있다면 OnOpen 시퀀스만 실행
+    /// UI 패널 활성화. 이미 생성되어 있다면 OnOpen 시퀀스만 실행하고, 처음이면 <see cref="UIRoot"/> 캔버스 아래에 만든다.
+    /// 캔버스가 없으면 패널이 화면 밖에 만들어지지 않도록 예외를 던진다
     /// </summary>
     /// <typeparam name="T">UIPanel을 상속받은 클래스</typeparam>
     /// <returns>생성 또는 활성화된 UI 패널</returns>
@@ -59,7 +79,15 @@ public static class UIManager
                 throw new Exception($"[UIManager] NOT EXISTED PREFAB : {uiType}");
             }
 
-            GameObject uiObject = GameObject.Instantiate(uiResource, UIRoot);
+            // 캔버스가 없으면 패널이 캔버스 밖(씬 루트)에 만들어져 화면에 보이지 않으므로 만들기 전에 알린다
+            Transform uiRoot = UIRoot;
+
+            if (uiRoot == null)
+            {
+                throw new Exception($"[UIManager] NOT EXISTED UIROOT : '{TAG_UIROOT}' 태그를 가진 캔버스가 없습니다. 패널 : {uiType}");
+            }
+
+            GameObject uiObject = GameObject.Instantiate(uiResource, uiRoot);
 
             panel = uiObject.GetComponent<UIPanel>();
 

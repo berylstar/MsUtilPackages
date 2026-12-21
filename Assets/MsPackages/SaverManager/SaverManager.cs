@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
 /// <summary>
 /// 세이브 파일 저장·로드 관리. 파일은 SaveData 폴더에 "{FileName}.txt"로 저장되며,
 /// 저장은 임시 파일에 쓴 뒤 교체하고(교체 전 파일은 ".bak"로 보관), 암호화 키는 기기와 무관한 고정 시드를 쓴다.
-/// 기기 종속 키로 저장된 옛 형식 세이브는 읽을 때 새 형식으로 변환한다
+/// 기기 종속 키로 저장된 옛 형식 세이브는 읽을 때 새 형식으로 변환한다.
+/// 같은 파일에 대한 저장은 요청한 순서대로 하나씩 처리하고, 같은 파일을 읽거나 확인·삭제할 때는 진행 중인 저장이 끝나기를 기다려
+/// 저장 직후 읽어도 방금 저장한 내용이 보이고 삭제한 파일이 되살아나지 않게 한다
 /// </summary>
 public static class SaverManager
 {
@@ -42,10 +43,14 @@ public static class SaverManager
     /// </summary>
     private const string EXT_BACKUP = ".bak";
 
+#if !UNITY_WEBGL || UNITY_EDITOR
     /// <summary>
-    /// 저장을 한 번에 하나씩 처리하는 게이트. 같은 임시·백업 파일을 동시에 쓰지 않도록 한다
+    /// 파일 경로별로 가장 최근에 요청한 쓰기 작업. 새 저장은 같은 경로의 이전 쓰기가 끝난 뒤 실행되어
+    /// 같은 임시·백업 파일을 동시에 쓰지 않으며, 읽기·확인·삭제가 이 작업을 기다린다.
+    /// 접근할 때는 항상 이 딕셔너리를 잠근다
     /// </summary>
-    private static readonly SemaphoreSlim _saveGate = new SemaphoreSlim(1, 1);
+    private static readonly Dictionary<string, Task> _pendingWrites = new Dictionary<string, Task>();
+#endif
 
     /// <summary>
     /// 세이브 파일 저장 경로
@@ -268,6 +273,9 @@ public static class SaverManager
     {
         json = null;
 
+        // 방금 요청한 저장이 아직 쓰이는 중이면 끝난 뒤의 파일을 읽는다
+        WaitForPendingWrite(fullPath);
+
         // 본 파일이 없으면 저장된 세이브가 없는 것으로 본다 (HasSaved와 같은 기준)
         if (File.Exists(fullPath) == false)
             return false;
@@ -297,7 +305,7 @@ public static class SaverManager
     /// </summary>
     private static void MigrateToV2(string fullPath, string json)
     {
-        if (_saveGate.CurrentCount == 0)
+        if (HasPendingWrite(fullPath))
             return;
 
         try
@@ -346,10 +354,107 @@ public static class SaverManager
     }
 
     /// <summary>
-    /// 본 파일과 백업·임시 파일을 모두 삭제한다. 백업이 남으면 삭제한 세이브가 복구되어 버리므로 함께 지운다
+    /// 같은 경로로 요청한 저장이 아직 진행 중이면 끝나기를 기다린다. 저장 직후의 읽기·확인·삭제가 오래된 파일을 보지 않게 한다.
+    /// 쓰기는 스레드 풀에서 실행되고 Unity 메인 스레드에 의존하지 않으므로 메인 스레드에서 기다려도 교착되지 않는다.
+    /// 쓰기 오류는 쓰기 작업 안에서 로그로 처리되어 예외로 전달되지 않는다. WebGL 빌드는 저장이 동기이므로 기다릴 것이 없다
+    /// </summary>
+    /// <param name="fullPath">기다릴 본 파일 경로</param>
+    private static void WaitForPendingWrite(string fullPath)
+    {
+#if !UNITY_WEBGL || UNITY_EDITOR
+        Task pendingWrite;
+
+        lock (_pendingWrites)
+        {
+            _pendingWrites.TryGetValue(fullPath, out pendingWrite);
+        }
+
+        // 잠금 밖에서 기다려 다른 저장 요청이 잠금에 막히지 않게 한다
+        if (pendingWrite != null)
+        {
+            pendingWrite.GetAwaiter().GetResult();
+        }
+#endif
+    }
+
+    /// <summary>
+    /// 같은 경로의 저장이 아직 끝나지 않았는지 확인한다
+    /// </summary>
+    /// <param name="fullPath">확인할 본 파일 경로</param>
+    private static bool HasPendingWrite(string fullPath)
+    {
+#if !UNITY_WEBGL || UNITY_EDITOR
+        lock (_pendingWrites)
+        {
+            return _pendingWrites.TryGetValue(fullPath, out Task pendingWrite) && pendingWrite.IsCompleted == false;
+        }
+#else
+        return false;
+#endif
+    }
+
+    /// <summary>
+    /// 파일을 쓰고 오류는 로그로 남긴다. 저장 요청 쪽으로 예외를 전달하지 않으므로 백그라운드에서 호출해도 안전하다
+    /// </summary>
+    private static void WriteFileSafe(string fileName, string fullPath, string content)
+    {
+        try
+        {
+            WriteFile(fullPath, content);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[SaverManager] {fileName} 저장 중 오류: {ex.Message}");
+        }
+    }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+    /// <summary>
+    /// 같은 경로의 이전 쓰기가 끝난 뒤 실행되도록 쓰기를 예약하고, 완료를 기다리는 작업을 돌려준다.
+    /// 예약은 호출한 즉시(첫 await 이전) 이루어지므로, 호출 직후 읽기·확인·삭제가 이 쓰기를 기다릴 수 있다
+    /// </summary>
+    private static async Task QueueWriteAsync(string fileName, string fullPath, string content)
+    {
+        Task pendingWrite;
+
+        lock (_pendingWrites)
+        {
+            _pendingWrites.TryGetValue(fullPath, out Task previousWrite);
+
+            pendingWrite = Task.Run(async () =>
+            {
+                if (previousWrite != null)
+                {
+                    await previousWrite.ConfigureAwait(false);
+                }
+
+                WriteFileSafe(fileName, fullPath, content);
+            });
+
+            _pendingWrites[fullPath] = pendingWrite;
+        }
+
+        await pendingWrite;
+
+        // 더 최근 쓰기가 예약되지 않았다면 완료된 작업을 목록에서 제거
+        lock (_pendingWrites)
+        {
+            if (_pendingWrites.TryGetValue(fullPath, out Task latestWrite) && latestWrite == pendingWrite)
+            {
+                _pendingWrites.Remove(fullPath);
+            }
+        }
+    }
+#endif
+
+    /// <summary>
+    /// 본 파일과 백업·임시 파일을 모두 삭제한다. 백업이 남으면 삭제한 세이브가 복구되어 버리므로 함께 지운다.
+    /// 진행 중인 저장이 있으면 끝난 뒤에 삭제해, 삭제한 파일이 저장 완료로 되살아나지 않게 한다
     /// </summary>
     private static void DeleteFiles(string fullPath)
     {
+        WaitForPendingWrite(fullPath);
+
         File.Delete(fullPath);
         File.Delete(fullPath + EXT_BACKUP);
         File.Delete(fullPath + EXT_TEMP);
@@ -386,12 +491,13 @@ public static class SaverManager
     }
 
     /// <summary>
-    /// 비동기 저장. 직렬화와 암호화는 호출 시점의 데이터로 즉시 하고, 파일 쓰기는 백그라운드에서 한 번에 하나씩 처리한다
+    /// 비동기 저장. 직렬화와 암호화는 호출 시점의 데이터로 즉시 하고, 파일 쓰기는 백그라운드에서 같은 파일끼리 요청한 순서대로 하나씩 처리한다.
+    /// 반환값을 기다리지 않아도 이후의 읽기·확인·삭제가 이 저장이 끝나기를 기다린다. WebGL 빌드는 스레드가 없어 동기로 저장한다
     /// </summary>
-    public static async Task SaveAsync(Saver saver)
+    public static Task SaveAsync(Saver saver)
     {
         if (saver == null)
-            return;
+            return Task.CompletedTask;
 
         string fileName = saver.FileName;
         string fullPath = GetFullPath(fileName);
@@ -399,26 +505,12 @@ public static class SaverManager
         LogDebug("SAVE", json);
         string content = EncryptV2(json);
 
-        await _saveGate.WaitAsync();
-
-        try
-        {
-            await Task.Run(() =>
-            {
-                try
-                {
-                    WriteFile(fullPath, content);
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[SaverManager] {fileName} 저장 중 오류: {ex.Message}");
-                }
-            });
-        }
-        finally
-        {
-            _saveGate.Release();
-        }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WriteFileSafe(fileName, fullPath, content);
+        return Task.CompletedTask;
+#else
+        return QueueWriteAsync(fileName, fullPath, content);
+#endif
     }
 
     /// <summary>
@@ -431,41 +523,45 @@ public static class SaverManager
 
     /// <summary>
     /// 세이브 관리 대상 모두 저장하고 완료까지 기다린다.
+    /// 모든 대상의 저장을 이 호출 안에서 한꺼번에 요청하므로, 반환값을 기다리지 않아도 호출 직후의 읽기·확인·삭제가 각 저장을 기다린다.
     /// 저장하는 동안 Register·Unregister가 호출되어도 예외가 나지 않도록 대상 목록을 복사해 순회한다
     /// </summary>
-    public static async Task SaveAllAsync()
+    public static Task SaveAllAsync()
     {
         Saver[] targets = new Saver[_saveTargets.Count];
         _saveTargets.CopyTo(targets);
+
+        List<Task> writes = new List<Task>(targets.Length);
 
         for (int i = 0; i < targets.Length; i++)
         {
             if (targets[i] != null)
             {
-                await SaveAsync(targets[i]);
+                writes.Add(SaveAsync(targets[i]));
             }
         }
+
+        return Task.WhenAll(writes);
     }
 
     /// <summary>
-    /// 저장 여부 확인
+    /// 저장 여부 확인. 진행 중인 저장이 있으면 끝난 뒤에 확인한다
     /// </summary>
     public static bool HasSaved(Saver saver)
     {
         if (saver == null)
             return false;
 
-        string fullPath = GetFullPath(saver.FileName);
-
-        return File.Exists(fullPath);
+        return HasSaved(saver.FileName);
     }
 
     /// <summary>
-    /// 저장 여부 확인
+    /// 저장 여부 확인. 진행 중인 저장이 있으면 끝난 뒤에 확인한다
     /// </summary>
     public static bool HasSaved(string fileName)
     {
         string fullPath = GetFullPath(fileName);
+        WaitForPendingWrite(fullPath);
 
         return File.Exists(fullPath);
     }

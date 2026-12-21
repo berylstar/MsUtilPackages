@@ -46,10 +46,29 @@ public class AnimationStateEventDispatcher : MonoBehaviour
     }
 
     /// <summary>
-    /// Key로 Callbacks 반환
+    /// 콜백 배열에서 사용할 수 있는 Key인지 확인한다.
+    /// 0 이상 MaxCount 미만만 유효하므로, 값을 음수(예: -1)로 둔 None이나 MaxCount 이상의 값은 콜백 대상이 아니다.
+    /// 이미 저장된 에셋의 Key 값을 바꾸지 않으려고 None을 0이 아닌 값으로 두는 프로젝트에서도 배열 범위를 벗어나지 않게 한다
+    /// </summary>
+    private static bool IsValidKey(EAnimationStateKey key)
+    {
+        int stateIndex = (int)key;
+
+        return stateIndex >= 0 && stateIndex < (int)EAnimationStateKey.MaxCount;
+    }
+
+    /// <summary>
+    /// Key로 Callbacks 반환. 사용할 수 없는 Key면 null
     /// </summary>
     private StateEventCallbacks GetOrCreateCallbacks(EAnimationStateKey key)
     {
+        if (IsValidKey(key) == false)
+        {
+            Debug.LogWarning($"{nameof(EAnimationStateKey)}.{key}는 콜백을 등록할 수 없는 Key입니다.", this);
+
+            return null;
+        }
+
         int stateIndex = (int)key;
 
         if (_stateEventCallbacks[stateIndex] == null)
@@ -68,7 +87,12 @@ public class AnimationStateEventDispatcher : MonoBehaviour
         if (callback == null)
             return;
 
-        GetOrCreateCallbacks(key).OnEnter += callback;
+        StateEventCallbacks callbacks = GetOrCreateCallbacks(key);
+
+        if (callbacks != null)
+        {
+            callbacks.OnEnter += callback;
+        }
     }
 
     /// <summary>
@@ -79,7 +103,12 @@ public class AnimationStateEventDispatcher : MonoBehaviour
         if (callback == null)
             return;
 
-        GetOrCreateCallbacks(key).OnExit += callback;
+        StateEventCallbacks callbacks = GetOrCreateCallbacks(key);
+
+        if (callbacks != null)
+        {
+            callbacks.OnExit += callback;
+        }
     }
 
     /// <summary>
@@ -87,7 +116,7 @@ public class AnimationStateEventDispatcher : MonoBehaviour
     /// </summary>
     public void UnregisterOnStateEnter(EAnimationStateKey key, Action callback)
     {
-        if (callback == null)
+        if (callback == null || IsValidKey(key) == false)
             return;
 
         int stateIndex = (int)key;
@@ -103,7 +132,7 @@ public class AnimationStateEventDispatcher : MonoBehaviour
     /// </summary>
     public void UnregisterOnStateExit(EAnimationStateKey key, Action callback)
     {
-        if (callback == null)
+        if (callback == null || IsValidKey(key) == false)
             return;
 
         int stateIndex = (int)key;
@@ -130,6 +159,9 @@ public class AnimationStateEventDispatcher : MonoBehaviour
     /// </summary>
     internal void DispatchStateEnter(EAnimationStateKey key)
     {
+        if (IsValidKey(key) == false)
+            return;
+
         int stateIndex = (int)key;
 
         _stateEventCallbacks[stateIndex]?.InvokeOnEnter();
@@ -140,6 +172,9 @@ public class AnimationStateEventDispatcher : MonoBehaviour
     /// </summary>
     internal void DispatchStateExit(EAnimationStateKey key)
     {
+        if (IsValidKey(key) == false)
+            return;
+
         int stateIndex = (int)key;
 
         _stateEventCallbacks[stateIndex]?.InvokeOnExit();

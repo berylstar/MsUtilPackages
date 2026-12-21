@@ -4,26 +4,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class MultiSceneManager : MonoBehaviour
+/// <summary>
+/// Additive 씬을 슬롯 단위로 로드·언로드하는 씬 전환 관리자.
+/// MonoSingleton이므로 씬에 배치하지 않아도 Instance에 처음 접근할 때 자동으로 만들어지고 씬 전환 시 유지된다
+/// </summary>
+public class MultiSceneManager : MonoSingleton<MultiSceneManager>
 {
-    #region Singleton
-    public static MultiSceneManager Instance;
-
-    private void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(this.gameObject);
-            return;
-        }
-        else
-        {
-            Instance = this;
-            DontDestroyOnLoad(this.gameObject);
-        }
-    }
-    #endregion
-
     /// <summary>
     /// 슬롯을 키로 하여 로드된 씬 이름을 관리하는 딕셔너리
     /// </summary>
@@ -35,9 +21,26 @@ public class MultiSceneManager : MonoBehaviour
     private bool _isBusy = false;
 
     /// <summary>
+    /// 현재 Active Scene으로 지정된 씬이 들어 있는 슬롯 키. Active Scene이 없으면 빈 문자열이다
+    /// </summary>
+    private string _activeSlotKey = string.Empty;
+
+    /// <summary>
     /// 재사용을 위한 트랜지션 플랜
     /// </summary>
     private readonly SceneTransitionPlan _transitionPlan = new SceneTransitionPlan();
+
+    /// <summary>
+    /// 이 관리자가 Active Scene으로 지정한 씬의 타입을 돌려준다
+    /// </summary>
+    /// <returns>Active Scene 슬롯에 로드된 씬 타입. 지정된 Active Scene이 없으면 <see cref="EScene.None"/></returns>
+    public EScene GetActiveScene()
+    {
+        if (_loadedSceneBySlot.TryGetValue(_activeSlotKey, out EScene sceneType) == false)
+            return EScene.None;
+
+        return sceneType;
+    }
 
     /// <summary>
     /// 빌더 패턴을 시작하기 위한 트랜지션 객체 생성
@@ -76,6 +79,15 @@ public class MultiSceneManager : MonoBehaviour
     /// </summary>
     private IEnumerator CoTransitionScene(SceneTransitionPlan plan)
     {
+        // 액티브 씬 자동 언로드 요청이 있다면 처리
+        if (plan.IsUnloadingActiveScene)
+        {
+            if (string.IsNullOrEmpty(_activeSlotKey) == false)
+            {
+                yield return CoUnloadScene(_activeSlotKey);
+            }
+        }
+
         // 1. 등록된 언로드 대상 씬 모두 내림
         foreach (string slotkey in plan.SlotKeysToUnload)
         {
@@ -105,11 +117,11 @@ public class MultiSceneManager : MonoBehaviour
             yield return CoLoadAdditiveScene(currSlot, currType, plan.ActiveSceneType == currType, plan.OnProgressUpdated);
         }
 
+        // 씬 전환 작업 종료 후 플래그 해제. 완료 콜백보다 먼저 해제해야 콜백 안에서 새 씬 전환을 시작할 수 있다
+        _isBusy = false;
+
         // 완료 콜백
         plan.OnCompleted?.Invoke();
-
-        // 씬 전환 작업 종료 후 플래그 해제
-        _isBusy = false;
     }
 
     /// <summary>
@@ -150,6 +162,8 @@ public class MultiSceneManager : MonoBehaviour
             if (loadedScene.IsValid() && loadedScene.isLoaded)
             {
                 SceneManager.SetActiveScene(loadedScene);
+
+                _activeSlotKey = slotKey;
             }
         }
 
@@ -181,6 +195,11 @@ public class MultiSceneManager : MonoBehaviour
 
         // 딕셔너리에서 해당 슬롯 정보 제거
         _loadedSceneBySlot.Remove(slotKey);
+
+        if (_activeSlotKey == slotKey)
+        {
+            _activeSlotKey = string.Empty;
+        }
     }
 
     /// <summary>
@@ -218,6 +237,11 @@ public class MultiSceneManager : MonoBehaviour
         public EScene ActiveSceneType { get; private set; } = EScene.None;
 
         /// <summary>
+        /// 현재 Active Scene을 언로드할 지 여부
+        /// </summary>
+        public bool IsUnloadingActiveScene { get; private set; } = false;
+
+        /// <summary>
         /// 씬 전환 도중 미사용 메모리를 정리할 지 여부
         /// </summary>
         public bool IsClearingUnusedAssets { get; private set; } = false;
@@ -240,6 +264,7 @@ public class MultiSceneManager : MonoBehaviour
             ScenesToLoad.Clear();
             SlotKeysToUnload.Clear();
             ActiveSceneType = EScene.None;
+            IsUnloadingActiveScene = false;
             IsClearingUnusedAssets = false;
             OnProgressUpdated = null;
             OnCompleted = null;
@@ -266,6 +291,16 @@ public class MultiSceneManager : MonoBehaviour
         public SceneTransitionPlan Unload(string slotkey)
         {
             SlotKeysToUnload.Add(slotkey);
+
+            return this;
+        }
+
+        /// <summary>
+        /// 현재 Active Scene 언로드 옵션 추가. 전환이 시작될 때 Active Scene이 들어 있는 슬롯을 먼저 언로드한다
+        /// </summary>
+        public SceneTransitionPlan UnloadActiveScene()
+        {
+            IsUnloadingActiveScene = true;
 
             return this;
         }

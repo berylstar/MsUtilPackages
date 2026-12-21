@@ -94,6 +94,25 @@ public static class ObjectPoolManager
     }
 
     /// <summary>
+    /// 오브젝트 풀에서 꺼내고 위치를 설정한다. 이펙트처럼 꺼내자마자 자리를 잡아야 하는 오브젝트에 쓴다.
+    /// 꺼낸 오브젝트가 이미 파괴된 상태면 위치를 설정하지 않고 null을 돌려준다
+    /// </summary>
+    /// <param name="poolableType">꺼낼 풀 타입</param>
+    /// <param name="poolPosition">설정할 월드 위치</param>
+    /// <returns>꺼낸 오브젝트. 파괴된 오브젝트였다면 null</returns>
+    public static PoolableBehaviour GetFromPool(EPoolableType poolableType, Vector2 poolPosition)
+    {
+        PoolableBehaviour poolable = GetFromPool(poolableType);
+
+        if (poolable != null)
+        {
+            poolable.transform.position = poolPosition;
+        }
+
+        return poolable;
+    }
+
+    /// <summary>
     /// 풀에 보관할 오브젝트 생성
     /// </summary>
     private static void CreatePoolables(EPoolableType poolableType)
@@ -161,6 +180,30 @@ public static class ObjectPoolManager
             }
 
             _poolableDict[poolable.PoolType].Enqueue(poolable);
+        }
+    }
+
+    /// <summary>
+    /// 사용 중인 모든 풀링 오브젝트를 풀로 일괄 반환한다. 씬을 정리하거나 게임을 다시 시작할 때 쓴다
+    /// </summary>
+    public static void ReturnAll()
+    {
+        if (_objectHolder == null)
+            return;
+
+        int childCount = _objectHolder.transform.childCount;
+
+        for (int i = 0; i < childCount; i++)
+        {
+            Transform child = _objectHolder.transform.GetChild(i);
+
+            if (child.TryGetComponent(out PoolableBehaviour poolable))
+            {
+                if (poolable.IsSpawned)
+                {
+                    ReturnToPool(poolable);
+                }
+            }
         }
     }
 }
