@@ -1,6 +1,6 @@
 {
   "name": "com.berylstar.mspackages",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "displayName": "Ms Util Packages",
   "description": "Unity 유틸리티 모음 (UIManager, ObjectPool, MultiScene, Stat, Localization 등). 설치 후 Package Manager의 Samples에서 Required Enums를 가져와 프로젝트에 맞게 수정해야 한다.",
   "unity": "6000.3",
@@ -20,6 +20,11 @@
       "displayName": "Poolable Resources",
       "description": "ObjectPoolManager.Initialize에 넘기는 풀링 리소스 데이터(IPoolableResourceSource) 샘플. 가져온 뒤 프로젝트에 맞게 필드 이름과 위치를 바꿔 쓴다.",
       "path": "Samples~/PoolableResources"
+    },
+    {
+      "displayName": "UI Resources",
+      "description": "UIManager.RegisterResources에 넘기는 UI 리소스 데이터(IUIResourceSource) 샘플. 등록하면 UIPanel 클래스 이름과 프리팹 이름이 enum 값 이름과 달라도 된다. 가져온 뒤 프로젝트에 맞게 필드 이름과 위치를 바꿔 쓴다.",
+      "path": "Samples~/UIResources"
     }
   ]
 }

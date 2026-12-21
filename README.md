@@ -8,22 +8,23 @@ Unity Util Packages Made By Minsang Kim
 
 1. `Packages/manifest.json`의 `dependencies`에 추가
    ```json
-   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0"
+   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.1.0"
    ```
    Package Manager의 `+` > `Install package from git URL`에 같은 주소를 넣어도 된다
 2. Package Manager에서 `Ms Util Packages` > `Samples` > `Required Enums` > `Import`
 3. 가져온 `Required Enums` 폴더를 `MsPackages.Config.asmdef`까지 통째로 프로젝트 폴더로 옮기고 enum 값을 채운다. asmdef 없이 enum만 옮기면 컴파일 오류가 난다
 4. Object Pool을 쓰면 `Poolable Resources` 샘플도 가져와 프로젝트로 옮기고, 시작할 때 `ObjectPoolManager.Initialize`에 넘긴다 ([Object Pool](#object-pool) 참고)
+5. UI를 클래스·프리팹 이름 규칙 없이 쓰려면 `UI Resources` 샘플도 가져와 프로젝트로 옮기고, 시작할 때 `UIManager.RegisterResources`에 넘긴다 ([UI Manager](#ui-manager) 참고). 등록하지 않으면 `Resources/UIPrefabs`의 이름 규칙으로 동작한다
 
 ## 설치 프롬프트
 
 다른 프로젝트의 Claude Code 등에 붙여넣어 설치와 초기 설정을 맡기는 프롬프트다. 새 버전을 배포하면 URL의 `#v<버전>`도 함께 바꾼다.
 
 ````text
-이 Unity 프로젝트에 내 유틸 패키지 `com.berylstar.mspackages` v2.0.0을 Git URL로 설치해줘. 커밋은 하지 말고 작업 트리 변경까지만 해줘.
+이 Unity 프로젝트에 내 유틸 패키지 `com.berylstar.mspackages` v2.1.0을 Git URL로 설치해줘. 커밋은 하지 말고 작업 트리 변경까지만 해줘.
 
 [패키지 정보]
-- Git URL: https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0
+- Git URL: https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.1.0
 - 필요 Unity: 6000.3 이상. com.unity.ugui, com.unity.2d.sprite, com.unity.collections는 의존성으로 자동 설치됨
 - 원본 README: https://github.com/berylstar/MsUtilPackages#readme
 
@@ -36,7 +37,7 @@ Unity Util Packages Made By Minsang Kim
 
 [2단계: manifest 수정]
 - Packages/manifest.json의 dependencies에 아래 한 줄을 추가해. 기존 항목, 들여쓰기, 줄바꿈(CRLF/LF)은 그대로 유지
-  "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0"
+  "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.1.0"
 - packages-lock.json, Library/ 는 직접 수정하지 마
 - 수정 후 Unity 에디터가 패키지를 받아올 때까지 기다려야 하니, 에디터에 포커스를 주고 해석이 끝나면 알려달라고 나에게 요청해
 
@@ -51,7 +52,7 @@ Unity Util Packages Made By Minsang Kim
 | EAnimationStateKey | None, MaxCount | Animator State Key. None과 MaxCount 사이에 추가 |
 | EScene | None = -1 | 값이 Build Settings의 Scene Index와 같아야 함 |
 | EPoolableType | None | 풀링할 오브젝트 종류 |
-| EUIType | MaxCount | 값 이름이 Resources/UIPrefabs 아래 프리팹 이름과 같아야 함. 순서는 소트오더로 쓰임 |
+| EUIType | MaxCount | Resources/UIPrefabs에서 프리팹을 찾는 UI는 값 이름이 UIPanel 클래스·프리팹 이름과 같아야 함. `UIManager.RegisterResources`로 등록하면 이름 규칙이 필요 없음. 순서는 소트오더로 쓰임 |
 - enum은 반드시 MsPackages.Config.asmdef가 있는 폴더 안에 둬. Assembly-CSharp에 두면 패키지가 볼 수 없음
 - C# 파일은 UTF-8로 두고 기존 줄바꿈을 유지해줘
 
@@ -62,7 +63,7 @@ Unity Util Packages Made By Minsang Kim
 - Poolable Resources 샘플도 같은 방식으로 가져와 프로젝트 폴더로 옮기고, 게임 시작 시 ObjectPoolManager.Initialize(Utils.Load<PoolableResourcesData>("경로"))를 호출해줘. 호출 위치와 에셋 경로는 나에게 확인하고 정해
 
 [완료 확인]
-- Unity 컴파일 오류 0, Package Manager에 Ms Util Packages 2.0.0 표시
+- Unity 컴파일 오류 0, Package Manager에 Ms Util Packages 2.1.0 표시
 - 변경/추가한 파일 목록, 확인한 것, 확인하지 못한 것(예: 에디터에서 직접 못 본 항목)을 구분해서 보고
 ````
 
@@ -73,7 +74,7 @@ Unity Util Packages Made By Minsang Kim
 | `EAnimationStateKey` | `None`(0 또는 -1), `MaxCount` | Animator State Key |
 | `EScene` | `None = -1` | Build Settings Scene Index |
 | `EPoolableType` | `None` | 풀링 대상 종류 |
-| `EUIType` | `MaxCount` | UI 패널 종류 (프리팹 이름과 동일) |
+| `EUIType` | `MaxCount` | UI 패널 종류 (Resources 방식은 프리팹 이름과 동일, 등록 방식은 이름 규칙 없음) |
 
 ## 기존 프로젝트 전환 (`Assets/MsPackages`를 복사해 쓰던 경우)
 
@@ -102,6 +103,10 @@ Unity Util Packages Made By Minsang Kim
 1. 이미 저장한 풀링 에셋이 있으면 그 에셋이 쓰는 필드 이름과 스크립트 GUID를 그대로 가진 클래스를 만든다. 1.x 패키지의 GUID는 `24eecaa36a200644f8907a2f3b62a457`이고, 필드 이름은 에셋에 저장된 것(`poolableResourceList`·`poolableObject`, 복사본 시절 이름은 `equipmentDataList`·`poolable`)이다. 클래스는 `IPoolableResourceSource`를 구현한다
 2. `manifest.json`을 `#v2.0.0`으로 올리고 패키지 해석이 끝난 뒤에 1번의 클래스와 `.meta`를 프로젝트에 추가한다. 1.x 패키지가 같은 GUID를 쥔 채로 추가하면 Unity가 프로젝트 쪽 `.meta`의 GUID를 다른 값으로 바꿔, 에셋이 가리키는 GUID와 어긋난다
 3. 호출부를 `ObjectPoolManager.Initialize(Utils.Load<클래스>("경로"))`로 바꾼다
+
+## 2.0에서 2.1로 올리기
+
+`UIManager.RegisterResources(IUIResourceSource)`와 `UI Resources` 샘플이 추가됐다. 기존 `Resources/UIPrefabs` 이름 규칙은 그대로 동작하므로 올리기만 하면 되고, 코드 수정은 필요 없다. 등록 방식으로 옮기려면 [UI Manager](#ui-manager)의 "프리팹 찾는 방법"을 본다.
 
 ## 주의사항
 
@@ -372,6 +377,28 @@ using (new EditorGUI.DisabledScope(true))
 # Stat
 
 # UI Manager
+
+## 프리팹 찾는 방법
+
+`UIManager.Open<T>()`와 `Close<T>()`는 UI 프리팹을 두 방법 중 하나로 찾는다. 등록한 UI가 우선하고, 등록하지 않은 UI는 `Resources` 방식으로 찾으므로 두 방법을 섞어 써도 된다.
+
+| 방법 | 규칙 | 잘못된 설정이 드러나는 때 |
+| --- | --- | --- |
+| 등록 | 프로젝트가 `UIManager.RegisterResources(IUIResourceSource)`로 UI 타입과 프리팹을 넘긴다. `UIPanel` 클래스 이름, 프리팹 이름과 위치에 규칙이 없다 | 등록할 때(게임 시작 시) |
+| `Resources` 이름 규칙 | `Resources/UIPrefabs/{EUIType 값 이름}` 프리팹을 쓰고, `UIPanel` 클래스 이름이 `EUIType` 값 이름과 같아야 한다 | 처음 `Open`할 때 |
+
+- `UI Resources` 샘플은 `IUIResourceSource`를 구현한 `ScriptableObject`다. 가져온 뒤 프로젝트로 옮기고 필드 이름은 바꿔도 된다. 에셋의 목록에 `EUIType`과 프리팹을 채우고 게임 시작 시 한 번 넘긴다
+  ```csharp
+  UIManager.RegisterResources(Utils.Load<UIResourcesData>("ResourceData/UIResourcesData"));
+  ```
+- 등록할 때 다음이 하나라도 어긋나면 `InvalidOperationException`을 던진다. 프리팹이 `null`인 항목만 건너뛴다. 예외가 나면 이전 등록은 그대로 남는다
+  - 프리팹에 `UIPanel`이 없다
+  - 프리팹의 `UIPanel.UIType`이 목록의 UI 타입과 다르다
+  - 같은 `UIPanel` 클래스 또는 같은 UI 타입을 두 번 등록했다
+- 캔버스를 찾지 않으므로 `UIRoot`가 생기기 전에도 부를 수 있다. 다시 부르면 이전 등록을 지우고 새로 등록한다
+- 등록한 프리팹은 데이터 에셋을 불러올 때 함께 메모리에 올라간다. `Resources` 방식은 처음 열 때 불러온다. UI가 많으면 이 차이를 고려한다
+- 자동 할당 도구는 패키지에 없다. 프리팹 경로가 프로젝트마다 달라 [Object Pool](#object-pool)과 같은 이유로 뺐다. 필요하면 프로젝트에서 직접 만든다
+- 화면을 View와 Presenter로 나누는 구조(MVP)를 쓰려면 View는 `UIPanel`을 상속해 위젯과 이벤트만 두고, Presenter는 프로젝트의 일반 C# 클래스로 둔다. 패키지는 Presenter를 요구하지 않는다
 
 ## 캔버스 (`UIRoot`)
 

@@ -5,6 +5,9 @@ public enum EUIType
     UIPanel_TesterOne,
     UIPanel_TesterTwo,
 
+    // 등록 방식(UIManager.RegisterResources) 확인용. 클래스 이름(RegisteredTesterView)과 일부러 다르게 둔다
+    TesterRegistered,
+
     //--------------------
     MaxCount
 }
