@@ -23,34 +23,34 @@ public static class ObjectPoolManager
     private static bool _isInitialized = false;
 
     /// <summary>
-    /// ScriptableObject로부터 프리팹 리소스를 사전에 딕셔너리로 구축
+    /// 프로젝트가 넘긴 풀링 리소스 목록으로 풀링 타입별 프리팹 딕셔너리를 사전에 구축한다.
+    /// 데이터 클래스와 로드 경로는 프로젝트가 정하므로 패키지는 특정 데이터 타입이나 에셋 경로에 의존하지 않는다.
+    /// 이미 초기화되었으면 아무것도 하지 않는다. 프리팹이 비었거나 이미 등록된 타입은 건너뛴다
     /// </summary>
-    public static void Initialize()
+    /// <param name="source">풀링 타입과 프리팹을 제공하는 데이터. null이면 오류를 기록하고 초기화하지 않는다</param>
+    public static void Initialize(IPoolableResourceSource source)
     {
         if (_isInitialized) return;
 
-        // SO 로드 (경로는 프로젝트 상황에 맞게 수정)
-        PoolableResourcesData resourceData = Utils.Load<PoolableResourcesData>("ResourceData/PoolableResourcesData");
-
-        if (resourceData == null)
+        if (source == null)
         {
-            Debug.LogError("[ObjectPoolManager] PoolableResourcesData 로드 실패!");
+            Debug.LogError("[ObjectPoolManager] 풀링 리소스 데이터가 null입니다!");
             return;
         }
 
         _resourceDict.Clear();
 
         // LINQ를 사용하지 않고 반복문으로 딕셔너리 채우기
-        for (int i = 0; i < resourceData.poolableResourceList.Count; i++)
+        for (int i = 0; i < source.ResourceCount; i++)
         {
-            PoolableResource data = resourceData.poolableResourceList[i];
+            source.GetResource(i, out EPoolableType poolableType, out GameObject prefab);
 
-            if (data.poolableObject == null)
+            if (prefab == null)
                 continue;
 
-            if (_resourceDict.ContainsKey(data.poolableType) == false)
+            if (_resourceDict.ContainsKey(poolableType) == false)
             {
-                _resourceDict.Add(data.poolableType, data.poolableObject);
+                _resourceDict.Add(poolableType, prefab);
             }
         }
 

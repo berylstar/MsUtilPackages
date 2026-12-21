@@ -8,11 +8,12 @@ Unity Util Packages Made By Minsang Kim
 
 1. `Packages/manifest.json`의 `dependencies`에 추가
    ```json
-   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.2.0"
+   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0"
    ```
    Package Manager의 `+` > `Install package from git URL`에 같은 주소를 넣어도 된다
 2. Package Manager에서 `Ms Util Packages` > `Samples` > `Required Enums` > `Import`
 3. 가져온 `Required Enums` 폴더를 `MsPackages.Config.asmdef`까지 통째로 프로젝트 폴더로 옮기고 enum 값을 채운다. asmdef 없이 enum만 옮기면 컴파일 오류가 난다
+4. Object Pool을 쓰면 `Poolable Resources` 샘플도 가져와 프로젝트로 옮기고, 시작할 때 `ObjectPoolManager.Initialize`에 넘긴다 ([Object Pool](#object-pool) 참고)
 
 ## Required Enums
 
@@ -39,8 +40,17 @@ Unity Util Packages Made By Minsang Kim
 | `PoolableBehaviour.UseVersion` / `IsUsing` | `SpawnVersion` / `IsSpawned` |
 | `RegisterOnComplete` (Multi Scene 전환) | `RegisterOnCompleted` |
 | `RegisterListenerWithoutInvoke(listener)` | `RegisterListener(listener, isInvoke: false)` |
+| `ObjectPoolManager.Initialize()` / `PoolableResourcesData` | `Initialize(IPoolableResourceSource)` / 프로젝트가 가진 데이터 클래스 ([Object Pool](#object-pool) 참고) |
 
 `Google Sheets → CSV` 도구의 시트 ID와 GID를 코드 기본값으로 쓰던 프로젝트는 `ProjectSettings/LocalizationSheetSettings.json`으로 옮긴다 ([Localization](#localization) 참고).
+
+## 1.x에서 2.0으로 올리기
+
+`PoolableResourcesData`·`PoolableResource`가 패키지에서 빠졌고 `ObjectPoolManager.Initialize()`는 `Initialize(IPoolableResourceSource)`로 바뀌었다. 데이터 클래스, 필드 이름, 에셋 위치를 프로젝트가 정한다.
+
+1. 이미 저장한 풀링 에셋이 있으면 그 에셋이 쓰는 필드 이름과 스크립트 GUID를 그대로 가진 클래스를 만든다. 1.x 패키지의 GUID는 `24eecaa36a200644f8907a2f3b62a457`이고, 필드 이름은 에셋에 저장된 것(`poolableResourceList`·`poolableObject`, 복사본 시절 이름은 `equipmentDataList`·`poolable`)이다. 클래스는 `IPoolableResourceSource`를 구현한다
+2. `manifest.json`을 `#v2.0.0`으로 올리고 패키지 해석이 끝난 뒤에 1번의 클래스와 `.meta`를 프로젝트에 추가한다. 1.x 패키지가 같은 GUID를 쥔 채로 추가하면 Unity가 프로젝트 쪽 `.meta`의 GUID를 다른 값으로 바꿔, 에셋이 가리키는 GUID와 어긋난다
+3. 호출부를 `ObjectPoolManager.Initialize(Utils.Load<클래스>("경로"))`로 바꾼다
 
 ## 주의사항
 
@@ -266,6 +276,11 @@ using (new EditorGUI.DisabledScope(true))
 
 # Object Pool
 
+- `ObjectPoolManager.Initialize(IPoolableResourceSource)`는 프로젝트가 넘긴 데이터로 풀링 타입별 프리팹 딕셔너리를 만든다. 데이터 클래스, 필드 이름, 에셋 위치는 프로젝트가 정하고, 패키지는 풀링 타입과 프리팹 쌍만 읽는다. 프리팹이 비었거나 같은 타입이 중복되면 앞의 것만 등록하고, 이미 초기화했으면 다시 불러도 아무 일도 하지 않는다
+- `Poolable Resources` 샘플은 `IPoolableResourceSource`를 구현한 `ScriptableObject`다. 가져온 뒤 프로젝트로 옮기고 필드 이름은 바꿔도 된다
+  ```csharp
+  ObjectPoolManager.Initialize(Utils.Load<PoolableResourcesData>("ResourceData/PoolableResourcesData"));
+  ```
 - `ObjectPoolManager.GetFromPool(type, position)`은 꺼낸 `PoolableBehaviour`를 돌려주고, `ReturnAll()`은 꺼낸 객체를 모두 반환한다
 - `PoolableBehaviour.SpawnVersion`은 꺼낼 때마다 1 늘어난다. 지연 반환처럼 "같은 꺼냄인지"를 확인할 때 `IsSpawned`와 함께 쓴다
 - 1.1.0에서 `ObjectPool/Editor`의 자동 할당 도구(`ResourceDataAutoAssigner`)를 뺐다. 프리팹 경로가 고정되어 있어 프로젝트별 도구와 충돌했다. 필요하면 프로젝트에서 직접 만든다

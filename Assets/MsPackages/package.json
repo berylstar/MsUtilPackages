@@ -1,6 +1,6 @@
 {
   "name": "com.berylstar.mspackages",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "displayName": "Ms Util Packages",
   "description": "Unity 유틸리티 모음 (UIManager, ObjectPool, MultiScene, Stat, Localization 등). 설치 후 Package Manager의 Samples에서 Required Enums를 가져와 프로젝트에 맞게 수정해야 한다.",
   "unity": "6000.3",
@@ -15,6 +15,11 @@
       "displayName": "Required Enums",
       "description": "패키지 코드가 참조하는 프로젝트별 enum(EAnimationStateKey, EScene, EPoolableType, EUIType). 가져온 뒤 MsPackages.Config.asmdef와 함께 폴더째 프로젝트로 옮겨 값을 채운다.",
       "path": "Samples~/RequiredEnums"
+    },
+    {
+      "displayName": "Poolable Resources",
+      "description": "ObjectPoolManager.Initialize에 넘기는 풀링 리소스 데이터(IPoolableResourceSource) 샘플. 가져온 뒤 프로젝트에 맞게 필드 이름과 위치를 바꿔 쓴다.",
+      "path": "Samples~/PoolableResources"
     }
   ]
 }
