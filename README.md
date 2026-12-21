@@ -15,6 +15,57 @@ Unity Util Packages Made By Minsang Kim
 3. 가져온 `Required Enums` 폴더를 `MsPackages.Config.asmdef`까지 통째로 프로젝트 폴더로 옮기고 enum 값을 채운다. asmdef 없이 enum만 옮기면 컴파일 오류가 난다
 4. Object Pool을 쓰면 `Poolable Resources` 샘플도 가져와 프로젝트로 옮기고, 시작할 때 `ObjectPoolManager.Initialize`에 넘긴다 ([Object Pool](#object-pool) 참고)
 
+## 설치 프롬프트
+
+다른 프로젝트의 Claude Code 등에 붙여넣어 설치와 초기 설정을 맡기는 프롬프트다. 새 버전을 배포하면 URL의 `#v<버전>`도 함께 바꾼다.
+
+````text
+이 Unity 프로젝트에 내 유틸 패키지 `com.berylstar.mspackages` v2.0.0을 Git URL로 설치해줘. 커밋은 하지 말고 작업 트리 변경까지만 해줘.
+
+[패키지 정보]
+- Git URL: https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0
+- 필요 Unity: 6000.3 이상. com.unity.ugui, com.unity.2d.sprite, com.unity.collections는 의존성으로 자동 설치됨
+- 원본 README: https://github.com/berylstar/MsUtilPackages#readme
+
+[1단계: 사전 확인 (읽기 전용)]
+- ProjectSettings/ProjectVersion.txt가 6000.3 이상인지
+- Packages/manifest.json에 com.berylstar.mspackages가 이미 있는지
+- Assets/MsPackages 폴더가 있는지. 있으면 패키지를 복사해 쓰던 프로젝트이므로 여기서 멈추고 나에게 알려줘. README의 "기존 프로젝트 전환" 절차가 따로 있음
+- git status로 기존 변경 확인
+- 프로젝트에 asmdef가 있는지(없으면 Assembly-CSharp 사용)
+
+[2단계: manifest 수정]
+- Packages/manifest.json의 dependencies에 아래 한 줄을 추가해. 기존 항목, 들여쓰기, 줄바꿈(CRLF/LF)은 그대로 유지
+  "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v2.0.0"
+- packages-lock.json, Library/ 는 직접 수정하지 마
+- 수정 후 Unity 에디터가 패키지를 받아올 때까지 기다려야 하니, 에디터에 포커스를 주고 해석이 끝나면 알려달라고 나에게 요청해
+
+[3단계: Required Enums 샘플 가져오기]
+- 이 샘플을 가져오기 전에는 패키지 코드가 컴파일되지 않으므로 이 단계 전의 컴파일 오류는 정상임
+- 내가 Package Manager > Ms Util Packages > Samples > Required Enums > Import 를 누를 수 있게 안내해줘. 내가 하라고 하면 대신 Library/PackageCache/com.berylstar.mspackages@*/Samples~/RequiredEnums 의 파일을 읽기 전용 원본으로 삼아 Assets/<이 프로젝트의 적절한 폴더>/Enums/ 로 복사해줘. 복사할 때 MsPackages.Config.asmdef까지 통째로 가져가고 .meta는 Unity가 만들게 둬
+- 샘플은 한 번만 가져와야 함. 두 번 가져오면 enum이 중복 정의되어 컴파일 오류가 남
+
+[4단계: enum 값 채우기]
+이 프로젝트를 살펴보고 값을 채워줘. 모르거나 추측해야 하는 값은 임의로 만들지 말고 나에게 물어봐.
+| enum | 반드시 유지할 값 | 채울 내용 |
+| EAnimationStateKey | None, MaxCount | Animator State Key. None과 MaxCount 사이에 추가 |
+| EScene | None = -1 | 값이 Build Settings의 Scene Index와 같아야 함 |
+| EPoolableType | None | 풀링할 오브젝트 종류 |
+| EUIType | MaxCount | 값 이름이 Resources/UIPrefabs 아래 프리팹 이름과 같아야 함. 순서는 소트오더로 쓰임 |
+- enum은 반드시 MsPackages.Config.asmdef가 있는 폴더 안에 둬. Assembly-CSharp에 두면 패키지가 볼 수 없음
+- C# 파일은 UTF-8로 두고 기존 줄바꿈을 유지해줘
+
+[5단계: asmdef 참조]
+- 이 프로젝트에 자체 asmdef가 있으면 MsPackages.Runtime과 MsPackages.Config를 references에 추가해줘 (asmdef가 없으면 자동 참조되므로 할 일 없음)
+
+[6단계: Object Pool을 쓰는 경우만]
+- Poolable Resources 샘플도 같은 방식으로 가져와 프로젝트 폴더로 옮기고, 게임 시작 시 ObjectPoolManager.Initialize(Utils.Load<PoolableResourcesData>("경로"))를 호출해줘. 호출 위치와 에셋 경로는 나에게 확인하고 정해
+
+[완료 확인]
+- Unity 컴파일 오류 0, Package Manager에 Ms Util Packages 2.0.0 표시
+- 변경/추가한 파일 목록, 확인한 것, 확인하지 못한 것(예: 에디터에서 직접 못 본 항목)을 구분해서 보고
+````
+
 ## Required Enums
 
 | enum | 유지해야 하는 값 | 용도 |
