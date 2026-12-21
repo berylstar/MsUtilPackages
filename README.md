@@ -8,7 +8,7 @@ Unity Util Packages Made By Minsang Kim
 
 1. `Packages/manifest.json`의 `dependencies`에 추가
    ```json
-   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.1.0"
+   "com.berylstar.mspackages": "https://github.com/berylstar/MsUtilPackages.git?path=/Assets/MsPackages#v1.2.0"
    ```
    Package Manager의 `+` > `Install package from git URL`에 같은 주소를 넣어도 된다
 2. Package Manager에서 `Ms Util Packages` > `Samples` > `Required Enums` > `Import`
@@ -39,7 +39,6 @@ Unity Util Packages Made By Minsang Kim
 | `PoolableBehaviour.UseVersion` / `IsUsing` | `SpawnVersion` / `IsSpawned` |
 | `RegisterOnComplete` (Multi Scene 전환) | `RegisterOnCompleted` |
 | `RegisterListenerWithoutInvoke(listener)` | `RegisterListener(listener, isInvoke: false)` |
-| `PoolableResource.poolable` / `PoolableResourcesData.equipmentDataList` | `poolableObject` / `poolableResourceList` (이전 이름으로 저장된 에셋은 그대로 읽힌다) |
 
 `Google Sheets → CSV` 도구의 시트 ID와 GID를 코드 기본값으로 쓰던 프로젝트는 `ProjectSettings/LocalizationSheetSettings.json`으로 옮긴다 ([Localization](#localization) 참고).
 
@@ -50,7 +49,7 @@ Unity Util Packages Made By Minsang Kim
 - 프로젝트에 asmdef가 있으면 그 asmdef가 `MsPackages.Runtime`과 `MsPackages.Config`를 참조해야 한다. asmdef가 없는 `Assembly-CSharp` 코드는 자동으로 참조한다
 - `com.unity.collections`는 `EnumArrayMap`이 쓰는 `Unsafe` 때문에 필요하다
 - 샘플은 한 번만 가져온다. 업그레이드 후 다시 가져오면 enum이 중복 정의되어 컴파일 오류가 난다
-- 업데이트는 URL의 `#v1.1.0`을 새 태그로 바꾼다. 브랜치나 태그를 쓰면 `packages-lock.json`의 커밋 해시가 고정되어 자동으로 갱신되지 않는다
+- 업데이트는 URL의 `#v<버전>`을 새 태그로 바꾼다. 브랜치나 태그를 쓰면 `packages-lock.json`의 커밋 해시가 고정되어 자동으로 갱신되지 않는다
 - 비공개 저장소는 Git credential helper나 SSH 키가 필요하다
 
 ## 배포 (작성자용)
